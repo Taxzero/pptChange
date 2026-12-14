@@ -110,13 +110,13 @@ def update_shape(shape, font_name, color_map):
                     logging.info(f"도형 '{shape.name}'의 선(윤곽선)에 현재 색상이 없어 윤곽선을 제거합니다.")
                     shape.line.fill.background()
                 else:
-                    if shape.line.width is not None and shape.line.width > 0:
-                        mapped = map_color(shape.line.color.rgb, color_map)
-                        if mapped is not None:
-                            shape.line.color.rgb = mapped
-                            logging.info(f"도형 '{shape.name}'의 선(윤곽선) 색상이 매핑되어 변경되었습니다.")
-                        else:
-                            logging.info(f"도형 '{shape.name}'의 선(윤곽선) 색상이 매핑되지 않아 기존 색상을 유지합니다.")
+                    # 두께가 생략된 선은 python-pptx가 width 0으로 읽는다. 화면에는 보이므로 두께로 거르지 않는다.
+                    mapped = map_color(shape.line.color.rgb, color_map)
+                    if mapped is not None:
+                        shape.line.color.rgb = mapped
+                        logging.info(f"도형 '{shape.name}'의 선(윤곽선) 색상이 매핑되어 변경되었습니다.")
+                    else:
+                        logging.info(f"도형 '{shape.name}'의 선(윤곽선) 색상이 매핑되지 않아 기존 색상을 유지합니다.")
                     if shape.line.color and hasattr(shape.line.color, "rgb") and shape.line.color.rgb is not None:
                         if shape.line.color.rgb == RGBColor(255, 255, 255):
                             logging.info(f"도형 '{shape.name}'의 선(윤곽선) 색상이 흰색으로 정의되어 윤곽선을 제거합니다.")
