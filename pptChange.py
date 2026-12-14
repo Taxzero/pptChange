@@ -27,6 +27,17 @@ def map_color(existing_color, color_map):
             return None
     return None
 
+def map_direct_color(parent, color_map):
+    """직접 지정한 RGB 색만 바꾸고 현재 색을 돌려준다. 테마 색, 그라데이션, 색 없음은 None.
+
+    python-pptx의 line.color와 font.color는 읽기만 해도 빈 단색 채우기를 만들어 XML을 직접 읽는다.
+    """
+    srgb = parent.find("{*}solidFill/{*}srgbClr") if parent is not None else None
+    if srgb is None:
+        return None
+    srgb.set("val", color_map.get(srgb.get("val").upper(), srgb.get("val")))
+    return srgb.get("val").upper()
+
 def update_cell_border(cell, color_map):
     try:
         tcPr = cell._tc.get_or_add_tcPr()
@@ -49,13 +60,7 @@ def update_text_frame(text_frame, font_name, color_map):
     for paragraph in text_frame.paragraphs:
         for run in paragraph.runs:
             run.font.name = font_name
-            try:
-                if run.font.color and run.font.color.rgb is not None:
-                    mapped = map_color(run.font.color.rgb, color_map)
-                    if mapped is not None:
-                        run.font.color.rgb = mapped
-            except Exception as e:
-                logging.error(f"텍스트 run 색상 처리 중 오류 발생: {e}")
+            map_direct_color(run._r.rPr, color_map)
 
 def update_shape(shape, font_name, color_map):
     if hasattr(shape, "shapes") and len(shape.shapes) > 0:
@@ -74,7 +79,7 @@ def update_shape(shape, font_name, color_map):
     if shape.has_text_frame:
         update_text_frame(shape.text_frame, font_name, color_map)
 
-    if hasattr(shape, "table"):
+    if getattr(shape, "has_table", False):
         tbl = shape.table
         for row in tbl.rows:
             for cell in row.cells:
@@ -106,21 +111,11 @@ def update_shape(shape, font_name, color_map):
             if "연결선" in shape.name or "화살표" in shape.name:
                 logging.info(f"도형 '{shape.name}'은 화살표/연결선으로 판단되어 선 처리를 건너뜁니다.")
             else:
-                if not (shape.line.color and hasattr(shape.line.color, "rgb") and shape.line.color.rgb is not None):
-                    logging.info(f"도형 '{shape.name}'의 선(윤곽선)에 현재 색상이 없어 윤곽선을 제거합니다.")
+                ln = shape._element.spPr.find("{*}ln")
+                # fill.type은 color와 달리 채우기를 바꾸지 않는다. None이면 선 색을 아무도 고르지 않은 것이다.
+                if map_direct_color(ln, color_map) == "FFFFFF" or shape.line.fill.type is None:
+                    logging.info(f"도형 '{shape.name}'의 선(윤곽선)이 흰색이거나 색이 지정되지 않아 제거합니다.")
                     shape.line.fill.background()
-                else:
-                    # 두께가 생략된 선은 python-pptx가 width 0으로 읽는다. 화면에는 보이므로 두께로 거르지 않는다.
-                    mapped = map_color(shape.line.color.rgb, color_map)
-                    if mapped is not None:
-                        shape.line.color.rgb = mapped
-                        logging.info(f"도형 '{shape.name}'의 선(윤곽선) 색상이 매핑되어 변경되었습니다.")
-                    else:
-                        logging.info(f"도형 '{shape.name}'의 선(윤곽선) 색상이 매핑되지 않아 기존 색상을 유지합니다.")
-                    if shape.line.color and hasattr(shape.line.color, "rgb") and shape.line.color.rgb is not None:
-                        if shape.line.color.rgb == RGBColor(255, 255, 255):
-                            logging.info(f"도형 '{shape.name}'의 선(윤곽선) 색상이 흰색으로 정의되어 윤곽선을 제거합니다.")
-                            shape.line.fill.background()
         except Exception as e:
             logging.error(f"도형 '{shape.name}'의 선 처리 중 오류 발생: {e}")
 
